@@ -1,30 +1,37 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     container_name: shoplite_db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: shoplite
-      POSTGRES_PASSWORD: shoplite
-      POSTGRES_DB: shoplite
+      POSTGRES_USER: ${POSTGRES_USER:-shoplite}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-Navajith@1}
+      POSTGRES_DB: ${POSTGRES_DB:-shoplite}
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - shoplite_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U shoplite -d shoplite"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-shoplite} -d $${POSTGRES_DB:-shoplite}"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   api:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: shoplite_api
     restart: unless-stopped
     env_file:
       - .env
     environment:
-      DATABASE_URL: postgresql+psycopg://shoplite:shoplite@db:5432/shoplite
+      JWT_ALGORITHM: RS256
+      JWT_PRIVATE_KEY_PATH: /run/secrets/jwt_private.pem
+      JWT_PUBLIC_KEY_PATH: /run/secrets/jwt_public.pem
+    volumes:
+      - ./keys/jwt_private.pem:/run/secrets/jwt_private.pem:ro
+      - ./keys/jwt_public.pem:/run/secrets/jwt_public.pem:ro
     ports:
       - "8000:8000"
     depends_on:
@@ -34,4 +41,4 @@ services:
       sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
 
 volumes:
-  postgres_data:
+  shoplite_pgdata:
